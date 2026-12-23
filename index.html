@@ -357,6 +357,25 @@
           </div>
         </div>
 
+        <!-- 场景真值 + 距离角度 -->
+        <div class="layout" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-bottom:14px">
+          <div class="card" style="margin-bottom:0">
+            <div class="card-head"><h2>真实场景俯视图</h2><span class="en">Scene / Ground Truth</span>
+              <span class="right">实心 真值 · 空心 检测</span></div>
+            <div class="card-body">
+              <div class="cv-wrap"><canvas id="scene"></canvas></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:0">
+            <div class="card-head"><h2>距离–角度检测</h2><span class="en">Range-Angle</span>
+              <span class="right" id="raNote">当前帧 · 角度单元 8</span></div>
+            <div class="card-body">
+              <div class="cv-wrap"><canvas id="ra"></canvas></div>
+            </div>
+          </div>
+        </div>
+
         <!-- 航迹 -->
         <div class="card">
           <div class="card-head"><h2>卡尔曼航迹（俯视图）</h2><span class="en">Tracks / XY</span>
@@ -435,6 +454,7 @@
         <li><b>角度估计</b>：对每个过门限单元，在该多普勒-距离切片上取角度 FFT 峰值。</li>
         <li><b>点迹聚类</b>：按距离 2.5 m、速度 1.5 m/s、角度 18° 的门限合并同一目标的多点迹，取最强点代表。</li>
         <li><b>卡尔曼跟踪</b>：以匀速模型预测、量测更新，最近邻关联门限 6 m，连续丢失 3 帧删除航迹。</li>
+        <li><b>结果呈现</b>：四张图分工——真实场景俯视图（真值与检测对照）、距离-多普勒热力图（含检测标记）、距离-角度检测图（方位分布）、卡尔曼航迹俯视图（历史轨迹与速度矢量）。</li>
       </ol>
 
       <h2>4. 关键算法</h2>
@@ -1373,6 +1393,136 @@ function drawXY(frame) {
   XY_GEOM = { sx, sy };
 }
 
+/* ---------- 真实场景俯视图（真值 vs 检测） ---------- */
+function drawScene(frame) {
+  const res = STORE.result;
+  if (!res) return;
+  const cv = $('#scene');
+  const { ctx, w, h } = setupCanvas(cv, 330);
+  const padL = 46, padR = 16, padT = 12, padB = 34;
+  const pw = w - padL - padR, ph = h - padT - padB;
+
+  const tg = STORE.params.targets;
+  const maxR = Math.min(140, Math.ceil(Math.max(60, ...tg.map(t => t.range * 1.2)) / 10) * 10);
+  const halfY = Math.round(maxR * 0.45);
+  const B = { xmin: -4, xmax: maxR, ymin: -halfY, ymax: halfY };
+  const sx = v => padL + (v - B.xmin) / (B.xmax - B.xmin) * pw;
+  const sy = v => padT + ph - (v - B.ymin) / (B.ymax - B.ymin) * ph;
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = FONT;
+
+  ctx.strokeStyle = '#eef1f6'; ctx.lineWidth = 1;
+  const xt = niceTicks(B.xmin, B.xmax, 5), yt = niceTicks(B.ymin, B.ymax, 4);
+  xt.forEach(v => { const px = sx(v); ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke(); });
+  yt.forEach(v => { const py = sy(v); ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke(); });
+
+  ctx.fillStyle = '#7c8b9e';
+  xt.forEach(v => { ctx.textAlign = 'center'; ctx.fillText(v.toFixed(0), sx(v), padT + ph + 15); });
+  yt.forEach(v => { ctx.textAlign = 'right'; ctx.fillText(v.toFixed(0), padL - 7, sy(v) + 4); });
+  ctx.fillStyle = '#4a5a6e'; ctx.textAlign = 'center';
+  ctx.fillText('x 前向 / Forward (m)', padL + pw / 2, h - 5);
+  ctx.save(); ctx.translate(12, padT + ph / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillText('y 横向 / Lateral (m)', 0, 0); ctx.restore();
+
+  // 车道参考线
+  ctx.strokeStyle = '#e6ebf2'; ctx.setLineDash([3, 5]);
+  [0].forEach(v => { ctx.beginPath(); ctx.moveTo(padL, sy(v)); ctx.lineTo(padL + pw, sy(v)); ctx.stroke(); });
+  ctx.setLineDash([]);
+
+  // 真值（按帧推进）
+  const dt = STORE.params.dt;
+  tg.forEach((t, i) => {
+    const r = Math.max(1, t.range + t.velocity * dt * frame);
+    const ax = r * Math.cos(t.angle * Math.PI / 180);
+    const ay = r * Math.sin(t.angle * Math.PI / 180);
+    if (ax < B.xmin || ax > B.xmax || ay < B.ymin || ay > B.ymax) return;
+    const color = PALETTE[i % PALETTE.length];
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(sx(ax), sy(ay), 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#41556c'; ctx.textAlign = 'left';
+    ctx.fillText(t.name, sx(ax) + 7, sy(ay) - 6);
+  });
+
+  // 当前帧检测
+  ctx.strokeStyle = '#12233e'; ctx.lineWidth = 1.2;
+  res.frames[frame].detections.forEach(d => {
+    if (d.x < B.xmin || d.x > B.xmax || d.y < B.ymin || d.y > B.ymax) return;
+    ctx.strokeRect(sx(d.x) - 3, sy(d.y) - 3, 6, 6);
+  });
+
+  // 雷达位置
+  ctx.fillStyle = '#1f6fa8';
+  ctx.beginPath(); ctx.moveTo(sx(0), sy(0) - 6); ctx.lineTo(sx(0) - 5, sy(0) + 4);
+  ctx.lineTo(sx(0) + 5, sy(0) + 4); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#41556c'; ctx.textAlign = 'left';
+  ctx.fillText('雷达', sx(0) + 7, sy(0) + 4);
+
+  ctx.strokeStyle = '#dbe1ea'; ctx.lineWidth = 1;
+  ctx.strokeRect(padL, padT, pw, ph);
+}
+
+/* ---------- 距离–角度检测图 ---------- */
+function drawRA(frame) {
+  const res = STORE.result;
+  if (!res) return;
+  const cv = $('#ra');
+  const { ctx, w, h } = setupCanvas(cv, 330);
+  const padL = 46, padR = 16, padT = 12, padB = 34;
+  const pw = w - padL - padR, ph = h - padT - padB;
+
+  const tg = STORE.params.targets;
+  const maxR = Math.min(140, Math.ceil(Math.max(60, ...tg.map(t => t.range * 1.2)) / 10) * 10);
+  const B = { xmin: -90, xmax: 90, ymin: 0, ymax: maxR };
+  const sx = v => padL + (v - B.xmin) / (B.xmax - B.xmin) * pw;
+  const sy = v => padT + ph - (v - B.ymin) / (B.ymax - B.ymin) * ph;
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = FONT;
+
+  ctx.strokeStyle = '#eef1f6'; ctx.lineWidth = 1;
+  [-90, -60, -30, 0, 30, 60, 90].forEach(v => {
+    const px = sx(v); ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+  });
+  const yt = niceTicks(0, maxR, 4);
+  yt.forEach(v => { const py = sy(v); ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke(); });
+
+  ctx.fillStyle = '#7c8b9e';
+  [-90, -60, -30, 0, 30, 60, 90].forEach(v => {
+    ctx.textAlign = 'center'; ctx.fillText(v + '°', sx(v), padT + ph + 15);
+  });
+  yt.forEach(v => { ctx.textAlign = 'right'; ctx.fillText(v.toFixed(0), padL - 7, sy(v) + 4); });
+  ctx.fillStyle = '#4a5a6e'; ctx.textAlign = 'center';
+  ctx.fillText('方位角 / Azimuth (°)', padL + pw / 2, h - 5);
+  ctx.save(); ctx.translate(12, padT + ph / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillText('距离 / Range (m)', 0, 0); ctx.restore();
+
+  // 0° 参考线
+  ctx.strokeStyle = '#e6ebf2'; ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(sx(0), padT); ctx.lineTo(sx(0), padT + ph); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 真值角度位置（淡色短线）
+  tg.forEach(t => {
+    ctx.strokeStyle = '#c3cede'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(sx(t.angle), padT + 2); ctx.lineTo(sx(t.angle), padT + 8); ctx.stroke();
+  });
+
+  // 检测点：颜色随功率深浅
+  res.frames[frame].detections.forEach((d, i) => {
+    const a = Math.max(0.45, Math.min(1, (d.power + 20) / 20));
+    ctx.fillStyle = `rgba(178,58,72,${a})`;
+    ctx.beginPath(); ctx.arc(sx(d.angle), sy(d.range), 5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#3a4a5e'; ctx.textAlign = 'left';
+    ctx.fillText('D' + (i + 1), sx(d.angle) + 7, sy(d.range) + 4);
+  });
+
+  ctx.strokeStyle = '#dbe1ea'; ctx.lineWidth = 1;
+  ctx.strokeRect(padL, padT, pw, ph);
+}
+
 $('#xy').addEventListener('mousemove', e => {
   const tip = $('#xyTip');
   const res = STORE.result;
@@ -1498,6 +1648,8 @@ function showFrame(f) {
 
   $$('#tblDet tr').forEach(tr => tr.classList.toggle('cur', +tr.dataset.frame === STORE.frame));
   drawXY(STORE.frame);
+  drawScene(STORE.frame);
+  drawRA(STORE.frame);
   drawRD();
 }
 
@@ -1715,7 +1867,7 @@ $$('.nav button').forEach(btn => {
     $$('.nav button').forEach(b => b.classList.toggle('on', b === btn));
     ['run', 'data', 'doc'].forEach(t => $('#tab-' + t).classList.toggle('hide', t !== btn.dataset.tab));
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    if (btn.dataset.tab === 'run') { drawRD(); drawXY(STORE.frame); }
+    if (btn.dataset.tab === 'run') { drawRD(); drawXY(STORE.frame); drawScene(STORE.frame); drawRA(STORE.frame); }
   };
 });
 
@@ -1723,7 +1875,7 @@ $$('.nav button').forEach(btn => {
 let rzTimer = null;
 window.addEventListener('resize', () => {
   clearTimeout(rzTimer);
-  rzTimer = setTimeout(() => { if (STORE.result) { drawRD(); drawXY(STORE.frame); } }, 160);
+  rzTimer = setTimeout(() => { if (STORE.result) { drawRD(); drawXY(STORE.frame); drawScene(STORE.frame); drawRA(STORE.frame); } }, 160);
 });
 
 /* =========================================================================
