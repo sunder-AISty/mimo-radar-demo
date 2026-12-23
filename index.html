@@ -209,6 +209,17 @@
   .mask .bar{width:210px;height:4px;background:#e6ecf4;border-radius:2px;overflow:hidden;margin:0 auto}
   .mask .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
 
+  /* ============ 历史记录 ============ */
+  .hist-empty{padding:6px 0;color:var(--dim);font-size:12px;line-height:1.6}
+  .hist-item{border:1px solid var(--line);border-radius:4px;padding:7px 9px;margin-bottom:7px;background:#fbfcfe}
+  .hist-item:last-child{margin-bottom:0}
+  .hist-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-family:var(--mono);font-size:11.5px;color:var(--txt)}
+  .hist-top b{font-weight:600}
+  .hist-meta{margin-top:4px;font-family:var(--mono);font-size:11px;color:var(--txt-2);line-height:1.55}
+  .hist-meta span{color:var(--dim)}
+  .hist-act{margin-top:5px;display:flex;gap:6px}
+  .hist-act button{flex:none;padding:2px 9px;font-size:11px;border-radius:3px}
+
   footer{border-top:1px solid var(--line);background:#fff;padding:14px 26px;color:var(--dim);font-size:11.5px;font-family:var(--mono)}
   footer .fin{max-width:1440px;margin:0 auto;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   .hide{display:none !important}
@@ -313,6 +324,15 @@
             <table class="tg-table" style="font-size:12px">
               <tbody id="derived"></tbody>
             </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>历史记录</h2><span class="en">Run History</span>
+            <span class="right"><button class="ghost" style="padding:3px 10px;flex:none;font-size:11.5px" id="histClear">清空</button></span></div>
+          <div class="card-body" style="padding-top:10px">
+            <div id="histList"></div>
+            <div class="hist-empty" id="histStoreHint" style="display:none">当前环境不支持本地存储，历史记录仅在本次会话内有效。</div>
           </div>
         </div>
       </aside>
@@ -455,6 +475,7 @@
         <li><b>点迹聚类</b>：按距离 2.5 m、速度 1.5 m/s、角度 18° 的门限合并同一目标的多点迹，取最强点代表。</li>
         <li><b>卡尔曼跟踪</b>：以匀速模型预测、量测更新，最近邻关联门限 6 m，连续丢失 3 帧删除航迹。</li>
         <li><b>结果呈现</b>：四张图分工——真实场景俯视图（真值与检测对照）、距离-多普勒热力图（含检测标记）、距离-角度检测图（方位分布）、卡尔曼航迹俯视图（历史轨迹与速度矢量）。</li>
+        <li><b>运行记录</b>：每次仿真完成后，将当次参数与结果摘要（检测数、航迹数、耗时）写入浏览器本地存储，最多保留 8 条；点击「载入此配置」可还原全部参数并重新计算，用于参数对比与复现。</li>
       </ol>
 
       <h2>4. 关键算法</h2>
@@ -1720,6 +1741,108 @@ function readParams() {
 }
 
 /* =========================================================================
+   10.5 历史记录（浏览器本地持久化）
+   ========================================================================= */
+const HIST_KEY = 'mimo-radar-history';
+const HIST_MAX = 8;
+let HIST = [];
+let HIST_PERSIST = true;
+let HIST_SKIP = false;
+
+function histLoad() {
+  try {
+    const raw = localStorage.getItem(HIST_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    HIST = Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    HIST = [];
+    HIST_PERSIST = false;
+  }
+}
+
+function histSave() {
+  if (!HIST_PERSIST) return;
+  try {
+    localStorage.setItem(HIST_KEY, JSON.stringify(HIST));
+  } catch (e) {
+    HIST_PERSIST = false;
+    $('#histStoreHint').style.display = '';
+  }
+}
+
+function histTime(ts) {
+  const d = new Date(ts);
+  const p = n => String(n).padStart(2, '0');
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+function histRecord(params, res) {
+  if (HIST_SKIP) { HIST_SKIP = false; return; }
+  const dets = res.frames.reduce((s, f) => s + f.detections.length, 0);
+  HIST.unshift({
+    ts: Date.now(),
+    preset: $('#p_preset').value,
+    dets,
+    tracks: res.confirmed.length,
+    frames: res.frames.length,
+    elapsed: Math.round(res.elapsed),
+    params: Object.assign({}, params, { targets: params.targets.map(t => Object.assign({}, t)) })
+  });
+  if (HIST.length > HIST_MAX) HIST.length = HIST_MAX;
+  histSave();
+  histRender();
+}
+
+function histRender() {
+  const box = $('#histList');
+  if (!box) return;
+  if (!HIST.length) {
+    box.innerHTML = '<div class="hist-empty">暂无记录。每次仿真完成后自动记录当次参数与结果摘要，最多保留 ' + HIST_MAX + ' 条。</div>';
+    return;
+  }
+  box.innerHTML = HIST.map((r, i) =>
+    '<div class="hist-item">' +
+      '<div class="hist-top"><b>' + histTime(r.ts) + '</b><span>' + r.dets + ' 检测 / ' + r.tracks + ' 航迹</span></div>' +
+      '<div class="hist-meta"><span>工况</span> ' + r.preset +
+        ' · <span>帧</span> ' + r.frames + ' · <span>种子</span> ' + r.params.seed +
+        ' · <span>CPU</span> ' + r.elapsed + ' ms<br>' +
+        '<span>CFAR</span> ' + r.params.thresholdDb + ' dB · <span>最小功率</span> ' + r.params.minDb +
+        ' dB · <span>关联</span> ' + r.params.gate + ' m</div>' +
+      '<div class="hist-act"><button class="ghost" data-hist="' + i + '">载入此配置</button></div>' +
+    '</div>'
+  ).join('');
+  box.querySelectorAll('[data-hist]').forEach(b => {
+    b.onclick = () => histApply(HIST[+b.dataset.hist]);
+  });
+}
+
+function histApply(rec) {
+  if (!rec) return;
+  const p = rec.params;
+  const setv = (id, v) => { const el = $(id); if (el) el.value = v; };
+  setv('#p_fc', Math.round(p.fc / 1e9));
+  setv('#p_bw', Math.round(p.bw / 1e6));
+  setv('#p_chirps', p.numChirps);
+  setv('#p_samples', p.numSamples);
+  setv('#p_ant', p.numVirtualAntennas);
+  setv('#p_frames', p.frames);
+  setv('#p_dt', p.dt);
+  setv('#p_noise', p.noise);
+  setv('#p_seed', p.seed);
+  setv('#p_thr', p.thresholdDb);
+  setv('#p_mindb', p.minDb);
+  setv('#p_gate', p.gate);
+  setv('#p_age', p.confirmAge);
+  $('#p_preset').value = PRESETS[rec.preset] ? rec.preset : 'custom';
+  renderTargets(p.targets.map(t => Object.assign({}, t)));
+  HIST_SKIP = true;   // 载入已有配置不重复记录
+  execute();
+}
+
+histLoad();
+histRender();
+
+/* =========================================================================
    11. 执行
    ========================================================================= */
 function setStatus(text, busy) {
@@ -1745,6 +1868,7 @@ function execute() {
       const res = runPipeline(params);
       STORE.result = res;
       STORE.frame = 0;
+      histRecord(params, res);
       $('#maskBar').style.width = '100%';
       renderAll();
       setStatus('已完成', false);
@@ -1803,6 +1927,12 @@ $('#tgDel').onclick = () => {
 
 /* ---- 运行 / 重置 ---- */
 $('#runBtn').onclick = execute;
+$('#histClear').onclick = () => {
+  if (!HIST.length) return;
+  HIST = [];
+  histSave();
+  histRender();
+};
 $('#resetBtn').onclick = () => {
   $('#p_fc').value = 77; $('#p_bw').value = 300; $('#p_chirps').value = 48;
   $('#p_samples').value = 256; $('#p_ant').value = 8;
