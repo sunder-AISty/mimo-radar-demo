@@ -1,0 +1,1736 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MIMO 毫米波雷达感知系统 v1.1</title>
+<style>
+  :root{
+    --bg:#eef1f6;
+    --panel:#ffffff;
+    --line:#dbe1ea;
+    --line-2:#eef1f6;
+    --txt:#1a2432;
+    --txt-2:#4a5a6e;
+    --dim:#7c8b9e;
+    --accent:#1f5fa8;
+    --accent-2:#2f7ad6;
+    --accent-bg:#eaf2fb;
+    --ok:#2e7d54;
+    --ok-bg:#e8f4ed;
+    --warn:#a8721a;
+    --mono:"Cascadia Mono","Consolas","SF Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--txt); font-size:13.5px; line-height:1.6;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  }
+
+  /* ============ 页头 ============ */
+  .app-head{
+    background:linear-gradient(180deg,#123251,#0f2a44);
+    color:#fff; padding:0 26px; border-bottom:3px solid var(--accent-2);
+  }
+  .head-inner{max-width:1440px;margin:0 auto;display:flex;align-items:center;gap:16px;height:74px}
+  .mark{
+    width:40px;height:40px;border-radius:9px;background:#ffffff1a;border:1px solid #ffffff33;
+    display:grid;place-items:center;flex:none;
+  }
+  .mark svg{width:22px;height:22px}
+  .titles h1{font-size:17px;margin:0;font-weight:600;letter-spacing:.5px}
+  .titles p{margin:1px 0 0;font-size:11.5px;color:#a9c2dc;letter-spacing:.3px;font-family:var(--mono)}
+  .head-right{margin-left:auto;display:flex;align-items:center;gap:18px;font-size:12px;color:#b9cde3}
+  .head-right .kv{text-align:right;line-height:1.35}
+  .head-right .kv b{display:block;color:#fff;font-weight:600;font-size:12.5px;font-family:var(--mono)}
+  .status-pill{
+    display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:20px;
+    background:#ffffff14;border:1px solid #ffffff2e;font-size:12px;font-family:var(--mono);
+  }
+  .status-pill i{width:7px;height:7px;border-radius:50%;background:#57d38c;box-shadow:0 0 7px #57d38c}
+  .status-pill.busy i{background:#ffc65c;box-shadow:0 0 7px #ffc65c}
+
+  /* ============ 导航 ============ */
+  .nav{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30}
+  .nav-inner{max-width:1440px;margin:0 auto;display:flex;gap:2px;padding:0 26px}
+  .nav button{
+    background:none;border:none;border-bottom:2px solid transparent;padding:12px 16px;
+    font-size:13px;color:var(--txt-2);cursor:pointer;font-family:inherit;
+  }
+  .nav button:hover{color:var(--accent)}
+  .nav button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+
+  /* ============ 布局 ============ */
+  main{max-width:1440px;margin:0 auto;padding:18px 26px 40px}
+  .layout{display:grid;grid-template-columns:296px minmax(0,1fr);gap:16px;align-items:start}
+  @media(max-width:1080px){.layout{grid-template-columns:1fr}}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-bottom:14px}
+  .card-head{
+    padding:11px 15px;border-bottom:1px solid var(--line-2);display:flex;align-items:baseline;gap:9px;
+  }
+  .card-head h2{margin:0;font-size:13px;font-weight:600;letter-spacing:.3px}
+  .card-head .en{font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .card-head .right{margin-left:auto;font-size:11.5px;color:var(--dim);font-family:var(--mono)}
+  .card-body{padding:14px 15px}
+
+  /* ============ 表单 ============ */
+  .field-group{padding:12px 15px;border-bottom:1px solid var(--line-2)}
+  .field-group:last-child{border-bottom:none}
+  .field-group > .g-title{
+    font-size:11px;font-weight:600;color:var(--dim);letter-spacing:1px;text-transform:uppercase;
+    margin-bottom:9px;display:flex;align-items:center;gap:6px;
+  }
+  .field-group > .g-title::after{content:"";flex:1;height:1px;background:var(--line-2)}
+  .field{display:grid;grid-template-columns:1fr 96px;align-items:center;gap:8px;margin-bottom:7px}
+  .field:last-child{margin-bottom:0}
+  .field label{font-size:12.5px;color:var(--txt-2)}
+  .field label span{color:var(--dim);font-family:var(--mono);font-size:11px;margin-left:3px}
+  .field input, .field select{
+    width:100%;padding:5px 8px;border:1px solid var(--line);border-radius:4px;
+    font-family:var(--mono);font-size:12.5px;color:var(--txt);background:#fcfdff;
+  }
+  .field input:focus, .field select:focus{outline:none;border-color:var(--accent-2);box-shadow:0 0 0 2px #2f7ad61f}
+  .field select{cursor:pointer}
+
+  .btn-row{display:flex;gap:8px;padding:13px 15px}
+  button.primary, button.ghost{
+    font-family:inherit;font-size:13px;border-radius:4px;cursor:pointer;padding:8px 0;flex:1;
+    border:1px solid transparent;
+  }
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.primary:hover{background:#1a508f}
+  button.primary:disabled{background:#9fb6cf;border-color:#9fb6cf;cursor:progress}
+  button.ghost{background:#fff;color:var(--txt-2);border-color:var(--line)}
+  button.ghost:hover{border-color:var(--accent-2);color:var(--accent)}
+
+  /* 目标表 */
+  .tg-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11.5px}
+  .tg-table th{color:var(--dim);font-weight:500;font-size:10.5px;text-align:center;padding:2px 1px 4px}
+  .tg-table td{padding:1px}
+  .tg-table input{width:100%;padding:3px 3px;border:1px solid var(--line);border-radius:3px;font-family:var(--mono);font-size:11px;text-align:right}
+  .tg-table input.name{text-align:left;font-size:10.5px;letter-spacing:-.3px}
+  .tg-actions{display:flex;gap:6px;margin-top:7px}
+  .tg-actions button{
+    flex:1;font-family:inherit;font-size:11.5px;padding:5px 0;border:1px solid var(--line);
+    background:#fbfcfe;border-radius:3px;cursor:pointer;color:var(--txt-2);
+  }
+  .tg-actions button:hover{border-color:var(--accent-2);color:var(--accent)}
+
+  /* ============ 流程 ============ */
+  .pipeline{display:flex;align-items:center;gap:0;padding:12px 15px;overflow-x:auto}
+  .step{display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:12px;color:var(--dim)}
+  .step .num{
+    width:19px;height:19px;border-radius:50%;background:#eef2f8;border:1px solid var(--line);
+    display:grid;place-items:center;font-family:var(--mono);font-size:10.5px;color:var(--dim);flex:none;
+  }
+  .step.done{color:var(--txt)}
+  .step.done .num{background:var(--ok-bg);border-color:#b9ddc9;color:var(--ok)}
+  .step-arrow{color:#c9d3e0;margin:0 9px;font-size:11px}
+
+  /* ============ KPI ============ */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:6px;padding:10px 13px}
+  .kpi .k{font-size:11px;color:var(--dim);letter-spacing:.4px}
+  .kpi .v{font-family:var(--mono);font-size:20px;font-weight:600;color:var(--txt);margin-top:1px;line-height:1.25}
+  .kpi .v small{font-size:11px;color:var(--dim);font-weight:400;margin-left:3px}
+
+  /* ============ 画布 ============ */
+  .cv-wrap{position:relative}
+  canvas{display:block;width:100%;background:#fff;border-radius:3px}
+  .tip{
+    position:absolute;pointer-events:none;opacity:0;transition:opacity .12s;background:#12233ee8;color:#eaf1f9;
+    border-radius:4px;padding:6px 9px;font-family:var(--mono);font-size:11.5px;line-height:1.5;
+    white-space:nowrap;z-index:9;box-shadow:0 4px 14px #12233e33;
+  }
+  .tip b{color:#8fc4ff;font-weight:600}
+
+  /* ============ 播放器 ============ */
+  .player{display:flex;align-items:center;gap:9px;margin-top:11px;padding-top:11px;border-top:1px solid var(--line-2)}
+  .player button{
+    width:30px;height:27px;border:1px solid var(--line);background:#fff;border-radius:3px;
+    cursor:pointer;color:var(--txt-2);font-size:11px;display:grid;place-items:center;
+  }
+  .player button:hover{border-color:var(--accent-2);color:var(--accent)}
+  .player input[type=range]{flex:1;accent-color:var(--accent);height:3px;cursor:pointer}
+  .player .readout{font-family:var(--mono);font-size:11.5px;color:var(--dim);min-width:126px;text-align:right}
+  .player .readout b{color:var(--txt)}
+
+  /* ============ 检测列表 ============ */
+  .det-row{
+    display:grid;grid-template-columns:34px 1fr 66px;gap:9px;align-items:center;
+    padding:6px 9px;border:1px solid var(--line-2);border-left:2px solid var(--accent-2);
+    border-radius:3px;margin-bottom:5px;font-family:var(--mono);font-size:11.5px;
+  }
+  .det-row .no{color:var(--dim)}
+  .det-row .cells{color:var(--txt-2)}
+  .det-row .cells b{color:var(--txt);font-weight:600}
+  .det-row .pw{text-align:right;color:var(--accent)}
+  .empty{color:var(--dim);text-align:center;padding:18px 0;font-size:12px}
+
+  /* ============ 表格 ============ */
+  .tbl-wrap{max-height:340px;overflow:auto;border:1px solid var(--line-2);border-radius:4px}
+  table.data{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px}
+  table.data th{
+    position:sticky;top:0;background:#f4f7fb;color:var(--txt-2);font-weight:600;font-size:11px;
+    text-align:right;padding:7px 11px;border-bottom:1px solid var(--line);
+  }
+  table.data td{padding:5px 11px;text-align:right;border-bottom:1px solid #f2f5f9;color:var(--txt-2)}
+  table.data th:first-child, table.data td:first-child{text-align:left}
+  table.data tr.cur td{background:var(--accent-bg);color:var(--txt)}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-family:var(--mono);font-size:11.5px;color:var(--txt-2)}
+  .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+
+  /* ============ 文档 ============ */
+  .doc{max-width:960px}
+  .doc h2{font-size:15px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line);color:var(--accent)}
+  .doc h2:first-child{margin-top:0}
+  .doc h3{font-size:13px;margin:16px 0 6px}
+  .doc p{margin:7px 0;color:var(--txt-2);font-size:12.8px}
+  .doc ul{margin:6px 0;padding-left:22px;color:var(--txt-2);font-size:12.8px}
+  .doc li{margin:3px 0}
+  .doc code{background:#f3f6fa;border:1px solid var(--line-2);border-radius:3px;padding:1px 5px;font-family:var(--mono);font-size:11.8px;color:#1a4a7a}
+  .doc table{width:100%;border-collapse:collapse;font-size:12.3px;margin:9px 0}
+  .doc th{background:#f4f7fb;border:1px solid var(--line);padding:7px 10px;text-align:left;font-weight:600;color:var(--txt-2)}
+  .doc td{border:1px solid var(--line);padding:6px 10px;color:var(--txt-2)}
+  .doc .formula{background:#f8fafd;border-left:3px solid var(--accent-2);padding:9px 13px;margin:9px 0;font-family:var(--mono);font-size:12.2px;color:#1a4a7a;overflow-x:auto}
+  .badge{display:inline-block;padding:1px 7px;border-radius:3px;font-size:11px;font-family:var(--mono)}
+  .badge.ok{background:var(--ok-bg);color:var(--ok);border:1px solid #bfe0cc}
+
+  /* ============ 遮罩 ============ */
+  .mask{
+    position:fixed;inset:0;background:#0f2a4473;display:none;place-items:center;z-index:100;
+    backdrop-filter:blur(1.5px);
+  }
+  .mask.on{display:grid}
+  .mask .box{background:#fff;border-radius:6px;padding:22px 30px;text-align:center;box-shadow:0 12px 40px #0f2a4440}
+  .mask .box .t{font-size:13px;color:var(--txt);margin-bottom:10px}
+  .mask .bar{width:210px;height:4px;background:#e6ecf4;border-radius:2px;overflow:hidden;margin:0 auto}
+  .mask .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+
+  footer{border-top:1px solid var(--line);background:#fff;padding:14px 26px;color:var(--dim);font-size:11.5px;font-family:var(--mono)}
+  footer .fin{max-width:1440px;margin:0 auto;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .hide{display:none !important}
+</style>
+</head>
+<body>
+
+<!-- ============ 页头 ============ -->
+<header class="app-head">
+  <div class="head-inner">
+    <div class="mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#9ec6f0" stroke-width="1.6">
+        <circle cx="12" cy="12" r="2.2" fill="#9ec6f0" stroke="none"/>
+        <path d="M7.5 7.5a6.4 6.4 0 000 9M16.5 7.5a6.4 6.4 0 010 9M4.5 4.5a10.6 10.6 0 000 15M19.5 4.5a10.6 10.6 0 010 15" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="titles">
+      <h1>MIMO 毫米波雷达感知系统</h1>
+      <p>MIMO mmWave Radar Perception System &nbsp;·&nbsp; v1.1 &nbsp;·&nbsp; 仿真 / 检测 / 跟踪 可视化平台</p>
+    </div>
+    <div class="head-right">
+      <div class="kv"><b id="headFrames">20 帧</b>当前工况</div>
+      <div class="kv"><b id="headTracks">4</b>确认航迹</div>
+      <div class="status-pill" id="statusPill"><i></i><span id="statusText">就绪</span></div>
+    </div>
+  </div>
+</header>
+
+<!-- ============ 导航 ============ -->
+<nav class="nav">
+  <div class="nav-inner">
+    <button data-tab="run" class="on">运行视图</button>
+    <button data-tab="data">数据明细</button>
+    <button data-tab="doc">系统说明</button>
+  </div>
+</nav>
+
+<main>
+  <!-- ================= 运行视图 ================= -->
+  <section id="tab-run">
+    <div class="layout">
+
+      <!-- ---------- 左：参数面板 ---------- -->
+      <aside>
+        <div class="card">
+          <div class="card-head"><h2>参数配置</h2><span class="en">Parameters</span></div>
+
+          <div class="field-group">
+            <div class="g-title">波形与阵列</div>
+            <div class="field"><label>载频 <span>GHz</span></label><input id="p_fc" type="number" value="77" step="1" min="10" max="120"></div>
+            <div class="field"><label>扫频带宽 <span>MHz</span></label><input id="p_bw" type="number" value="300" step="50" min="50" max="2000"></div>
+            <div class="field"><label>chirp 数 <span>个</span></label><input id="p_chirps" type="number" value="48" step="8" min="16" max="128"></div>
+            <div class="field"><label>采样点数 <span>点</span></label><input id="p_samples" type="number" value="256" step="64" min="64" max="1024"></div>
+            <div class="field"><label>虚拟天线 <span>路</span></label><input id="p_ant" type="number" value="8" step="1" min="2" max="32"></div>
+          </div>
+
+          <div class="field-group">
+            <div class="g-title">采集参数</div>
+            <div class="field"><label>帧数</label><input id="p_frames" type="number" value="20" step="5" min="4" max="60"></div>
+            <div class="field"><label>帧间隔 <span>s</span></label><input id="p_dt" type="number" value="0.12" step="0.02" min="0.02" max="1"></div>
+            <div class="field"><label>噪声强度 σ</label><input id="p_noise" type="number" value="0.012" step="0.002" min="0" max="0.2"></div>
+            <div class="field"><label>随机种子</label><input id="p_seed" type="number" value="11" step="1" min="0" max="9999"></div>
+          </div>
+
+          <div class="field-group">
+            <div class="g-title">检测与关联</div>
+            <div class="field"><label>CFAR 阈值 <span>dB</span></label><input id="p_thr" type="number" value="8" step="1" min="2" max="24"></div>
+            <div class="field"><label>最小功率 <span>dB</span></label><input id="p_mindb" type="number" value="-35" step="5" min="-80" max="0"></div>
+            <div class="field"><label>关联门限 <span>m</span></label><input id="p_gate" type="number" value="6" step="1" min="1" max="20"></div>
+            <div class="field"><label>航迹确认帧数</label><input id="p_age" type="number" value="3" step="1" min="2" max="10"></div>
+          </div>
+
+          <div class="field-group">
+            <div class="g-title">目标场景</div>
+            <div class="field"><label>预设工况</label>
+              <select id="p_preset">
+                <option value="crossing">城市路口</option>
+                <option value="highway">高速跟车</option>
+                <option value="pedestrian">行人横穿</option>
+                <option value="custom">自定义</option>
+              </select>
+            </div>
+            <table class="tg-table">
+              <thead><tr><th>编号</th><th>距离 m</th><th>速度 m/s</th><th>角度 °</th><th>RCS</th></tr></thead>
+              <tbody id="tgBody"></tbody>
+            </table>
+            <div class="tg-actions">
+              <button id="tgAdd">＋ 添加目标</button>
+              <button id="tgDel">－ 删除末行</button>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button class="primary" id="runBtn">开始仿真</button>
+            <button class="ghost" id="resetBtn">恢复默认</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>派生指标</h2><span class="en">Derived</span></div>
+          <div class="card-body" style="padding-top:10px">
+            <table class="tg-table" style="font-size:12px">
+              <tbody id="derived"></tbody>
+            </table>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ---------- 右：结果 ---------- -->
+      <div>
+        <!-- KPI -->
+        <div class="kpis" id="kpis"></div>
+
+        <!-- 处理流程 -->
+        <div class="card">
+          <div class="card-head"><h2>处理流程</h2><span class="en">Pipeline</span>
+            <span class="right" id="pipelineTime">—</span></div>
+          <div class="pipeline" id="pipeline"></div>
+        </div>
+
+        <!-- RD + 检测 -->
+        <div class="layout" style="grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);margin-bottom:14px">
+          <div class="card" style="margin-bottom:0">
+            <div class="card-head"><h2>距离–多普勒图</h2><span class="en">Range-Doppler</span>
+              <span class="right" id="rdNote">第 0 帧 · 角度维取最大值</span></div>
+            <div class="card-body">
+              <div class="cv-wrap">
+                <canvas id="rd"></canvas>
+                <div class="tip" id="rdTip"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:0">
+            <div class="card-head"><h2>当前帧检测点</h2><span class="en">Detections</span></div>
+            <div class="card-body">
+              <div id="dets"></div>
+              <div class="player">
+                <button id="prev">◀</button>
+                <button id="play">▶</button>
+                <button id="next">▶</button>
+                <input type="range" id="slider" min="0" max="19" value="0">
+                <div class="readout">帧 <b id="frameNo">0</b> / <b id="frameMax">19</b> · <b id="frameT">0.00</b> s</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 航迹 -->
+        <div class="card">
+          <div class="card-head"><h2>卡尔曼航迹（俯视图）</h2><span class="en">Tracks / XY</span>
+            <span class="right">雷达位于原点，前向为 +x</span></div>
+          <div class="card-body">
+            <div class="cv-wrap">
+              <canvas id="xy"></canvas>
+              <div class="tip" id="xyTip"></div>
+            </div>
+            <div class="legend" id="legend"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 数据明细 ================= -->
+  <section id="tab-data" class="hide">
+    <div class="card">
+      <div class="card-head"><h2>检测点明细</h2><span class="en">Detections</span>
+        <span class="right"><button class="ghost" style="padding:4px 12px;flex:none;font-size:12px" id="expCsv">导出 CSV</button></span></div>
+      <div class="card-body">
+        <div class="tbl-wrap">
+          <table class="data">
+            <thead><tr>
+              <th>帧</th><th>时间 s</th><th>距离 m</th><th>速度 m/s</th><th>角度 °</th><th>功率 dB</th><th>x m</th><th>y m</th>
+            </tr></thead>
+            <tbody id="tblDet"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>航迹状态</h2><span class="en">Track State</span>
+        <span class="right"><button class="ghost" style="padding:4px 12px;flex:none;font-size:12px" id="expJson">导出 JSON</button></span></div>
+      <div class="card-body">
+        <div class="tbl-wrap" style="max-height:none">
+          <table class="data">
+            <thead><tr>
+              <th>航迹</th><th>x m</th><th>y m</th><th>vx m/s</th><th>vy m/s</th><th>关联帧数</th><th>丢失帧</th>
+            </tr></thead>
+            <tbody id="tblTrack"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 系统说明 ================= -->
+  <section id="tab-doc" class="hide">
+    <div class="card doc" style="padding:24px 30px">
+      <h2>1. 系统概述</h2>
+      <p>本系统是一套面向 MIMO FMCW 毫米波雷达的端到端感知仿真与可视化软件，覆盖从回波建模、信号处理、目标检测、点迹聚类到多目标跟踪的完整链路，并提供参数化配置与图形化结果分析界面。</p>
+      <p>系统采用 B/S 结构：核心算法由 Python 参考实现（<code>advanced_mmwave</code> 包）给出，前端以同构方式用 JavaScript 重新实现同一套数值流程，因此无需后端服务即可在浏览器内完成实时重算，便于课堂演示与参数敏感性分析。</p>
+
+      <h2>2. 系统架构</h2>
+      <table>
+        <thead><tr><th style="width:120px">层次</th><th>模块</th><th>职责</th></tr></thead>
+        <tbody>
+          <tr><td>表现层</td><td>run / data / doc 三个视图</td><td>参数输入、图形渲染、交互控制、结果导出</td></tr>
+          <tr><td>应用层</td><td>Pipeline 调度器</td><td>按帧驱动全链路，统计耗时，回填状态与指标</td></tr>
+          <tr><td rowspan="5">算法层</td><td>simulator</td><td>MIMO FMCW 回波合成（拍频、多普勒、阵列相位、复高斯噪声）</td></tr>
+          <tr><td>dsp</td><td>三维加窗 FFT（距离 / 多普勒 / 角度）、功率立方体、CA-CFAR</td></tr>
+          <tr><td>clustering</td><td>门限聚类，合并同一目标的多点迹</td></tr>
+          <tr><td>tracker</td><td>匀速模型卡尔曼滤波、最近邻关联、航迹起批与删除</td></tr>
+          <tr><td>scenario</td><td>预设工况与目标运动外推</td></tr>
+        </tbody>
+      </table>
+
+      <h2>3. 数据处理流程</h2>
+      <ol style="color:var(--txt-2);font-size:12.8px;line-height:1.9">
+        <li><b>回波仿真</b>：对每个目标按距离、速度、角度、RCS 生成拍频信号，叠加复高斯噪声，得到 <code>[天线 × chirp × 采样点]</code> 数据立方体。</li>
+        <li><b>加窗与 FFT</b>：三轴分别施加 Hanning 窗，沿快时间做距离 FFT、沿慢时间做多普勒 FFT、沿阵元做角度 FFT，取模平方得功率立方体。</li>
+        <li><b>CFAR 检测</b>：在距离-多普勒平面（角度维取最大值）上做二维单元平均恒虚警检测，保护单元 1、参考单元 4。</li>
+        <li><b>角度估计</b>：对每个过门限单元，在该多普勒-距离切片上取角度 FFT 峰值。</li>
+        <li><b>点迹聚类</b>：按距离 2.5 m、速度 1.5 m/s、角度 18° 的门限合并同一目标的多点迹，取最强点代表。</li>
+        <li><b>卡尔曼跟踪</b>：以匀速模型预测、量测更新，最近邻关联门限 6 m，连续丢失 3 帧删除航迹。</li>
+      </ol>
+
+      <h2>4. 关键算法</h2>
+      <h3>4.1 CA-CFAR</h3>
+      <div class="formula">T = mean(参考单元 dB) + offset &nbsp;&nbsp; 判定： x(i,j) &gt; T 且为 3×3 邻域峰值 且 x(i,j) &gt; −35 dB</div>
+      <h3>4.2 卡尔曼滤波（匀速模型）</h3>
+      <div class="formula">x = [px, py, vx, vy]ᵀ ,  F = [[1,0,dt,0],[0,1,0,dt],[0,0,1,0],[0,0,0,1]]<br>
+预测： x⁻ = Fx , P⁻ = FPFᵀ + Q &nbsp;&nbsp;(Q = diag(0.08,0.08,0.8,0.8))<br>
+更新： K = P⁻Hᵀ(HP⁻Hᵀ + R)⁻¹ , x = x⁻ + K(z − Hx⁻) , P = (I − KH)P⁻ &nbsp;&nbsp;(R = diag(1.8,1.8))</div>
+      <h3>4.3 坐标转换</h3>
+      <div class="formula">x = R·cosθ , y = R·sinθ&nbsp;&nbsp;（θ 为方位角，雷达位于原点）</div>
+
+      <h2>5. 参数说明</h2>
+      <table>
+        <thead><tr><th style="width:150px">参数</th><th style="width:90px">默认值</th><th>含义与影响</th></tr></thead>
+        <tbody>
+          <tr><td>载频 fc</td><td>77 GHz</td><td>决定波长与阵列半波长间距，影响多普勒灵敏度</td></tr>
+          <tr><td>扫频带宽 B</td><td>300 MHz</td><td>决定距离分辨率 ΔR = c / 2B</td></tr>
+          <tr><td>chirp 数 M</td><td>48</td><td>决定速度分辨率与最大不模糊速度</td></tr>
+          <tr><td>采样点数 N</td><td>256</td><td>决定距离单元数量与最大探测距离</td></tr>
+          <tr><td>虚拟天线数</td><td>8</td><td>决定角度分辨能力</td></tr>
+          <tr><td>噪声强度 σ</td><td>0.012</td><td>复高斯噪声标准差，增大则虚警增多</td></tr>
+          <tr><td>CFAR 阈值</td><td>8 dB</td><td>越大越保守，漏检增加、虚警减少</td></tr>
+          <tr><td>最小功率</td><td>−35 dB</td><td>绝对门限。噪声底极低时，CFAR 会把数值泄漏判为目标，用该门限剔除</td></tr>
+          <tr><td>关联门限</td><td>6 m</td><td>数据关联的欧氏距离上限，过小导致航迹分裂</td></tr>
+          <tr><td>航迹确认帧数</td><td>3 帧</td><td>航迹连续被关联达到该帧数才作为确认航迹输出，可抑制单帧虚警</td></tr>
+        </tbody>
+      </table>
+
+      <h2>6. 运行与验证</h2>
+      <ul>
+        <li>本页面前端算法与 <code>advanced_mmwave</code> Python 实现逐模块对应，默认参数下检测结果一致（距离、角度、速度落在同一批距离/速度/角度单元）。</li>
+        <li>页面加载后自动执行一次默认工况（20 帧，dt = 0.12 s，seed = 11）；修改参数后点击「开始仿真」重算。</li>
+        <li>已测项目：默认工况运行、帧切换、播放、参数重算、目标增删、CSV / JSON 导出、窄屏布局。</li>
+      </ul>
+
+      <h2>7. 版本信息</h2>
+      <table>
+        <tbody>
+          <tr><td style="width:110px">版本</td><td>v1.1（2026-12）</td></tr>
+          <tr><td>课程</td><td>软件工程</td></tr>
+          <tr><td>提交人</td><td id="docAuthor">孙家旺　2026201748</td></tr>
+          <tr><td>运行环境</td><td>Chrome / Edge 现代浏览器，无需服务端</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="fin">
+    <span>MIMO 毫米波雷达感知系统 v1.1 · 软件工程课程作业</span>
+    <span id="footStatus">默认工况：城市路口 / 20 帧 / dt 0.12 s</span>
+  </div>
+</footer>
+
+<div class="mask" id="mask">
+  <div class="box">
+    <div class="t" id="maskText">正在仿真计算…</div>
+    <div class="bar"><i id="maskBar"></i></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   0. 常量与工具
+   ========================================================================= */
+const C_LIGHT = 299792458.0;
+const CHIRP_DURATION = 50e-6;      // 单 chirp 时长（固定）
+const SAMPLE_RATE = 8e6;           // 采样率（固定）
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/* ---- 随机数：mulberry32 + Box-Muller ---- */
+function makeRng(seed) {
+  let a = (seed >>> 0) + 0x6D2B79F5;
+  let spare = null;
+  return {
+    next() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    },
+    normal() {
+      if (spare !== null) { const v = spare; spare = null; return v; }
+      let u = 0, v = 0;
+      while (u === 0) u = this.next();
+      while (v === 0) v = this.next();
+      const mag = Math.sqrt(-2 * Math.log(u));
+      spare = mag * Math.sin(2 * Math.PI * v);
+      return mag * Math.cos(2 * Math.PI * v);
+    }
+  };
+}
+
+/* ---- FFT：基 2 与 Bluestein（任意长度） ---- */
+function fftRadix2(re, im, inverse) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      let t = re[i]; re[i] = re[j]; re[j] = t;
+      t = im[i]; im[i] = im[j]; im[j] = t;
+    }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = (inverse ? 2 : -2) * Math.PI / len;
+    const wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      const half = len >> 1;
+      for (let j = 0; j < half; j++) {
+        const p = i + j, q = p + half;
+        const vr = re[q] * cr - im[q] * ci;
+        const vi = re[q] * ci + im[q] * cr;
+        re[q] = re[p] - vr; im[q] = im[p] - vi;
+        re[p] += vr; im[p] += vi;
+        const ncr = cr * wr - ci * wi;
+        ci = cr * wi + ci * wr; cr = ncr;
+      }
+    }
+  }
+  if (inverse) {
+    for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+  }
+}
+
+const BLU_CACHE = new Map();
+function bluesteinPlan(n) {
+  if (BLU_CACHE.has(n)) return BLU_CACHE.get(n);
+  let m = 1; while (m < 2 * n - 1) m <<= 1;
+  const wRe = new Float64Array(n), wIm = new Float64Array(n);
+  for (let k = 0; k < n; k++) {
+    const kk = (k * k) % (2 * n);
+    const ang = -Math.PI * kk / n;
+    wRe[k] = Math.cos(ang); wIm[k] = Math.sin(ang);
+  }
+  const bRe = new Float64Array(m), bIm = new Float64Array(m);
+  bRe[0] = wRe[0]; bIm[0] = -wIm[0];
+  for (let k = 1; k < n; k++) {
+    bRe[k] = bRe[m - k] = wRe[k];
+    bIm[k] = bIm[m - k] = -wIm[k];
+  }
+  const fRe = bRe.slice(), fIm = bIm.slice();
+  fftRadix2(fRe, fIm, false);
+  const plan = { n, m, wRe, wIm, fRe, fIm };
+  BLU_CACHE.set(n, plan);
+  return plan;
+}
+
+/* 任意长度正向 FFT，就地写入输出数组 */
+function fftAny(reIn, imIn, reOut, imOut) {
+  const n = reIn.length;
+  if ((n & (n - 1)) === 0) {
+    for (let i = 0; i < n; i++) { reOut[i] = reIn[i]; imOut[i] = imIn[i]; }
+    fftRadix2(reOut, imOut, false);
+    return;
+  }
+  const plan = bluesteinPlan(n);
+  const { m, wRe, wIm, fRe, fIm } = plan;
+  const aRe = new Float64Array(m), aIm = new Float64Array(m);
+  for (let k = 0; k < n; k++) {
+    aRe[k] = reIn[k] * wRe[k] - imIn[k] * wIm[k];
+    aIm[k] = reIn[k] * wIm[k] + imIn[k] * wRe[k];
+  }
+  fftRadix2(aRe, aIm, false);
+  for (let k = 0; k < m; k++) {
+    const r = aRe[k] * fRe[k] - aIm[k] * fIm[k];
+    const i = aRe[k] * fIm[k] + aIm[k] * fRe[k];
+    aRe[k] = r; aIm[k] = i;
+  }
+  fftRadix2(aRe, aIm, true);
+  for (let k = 0; k < n; k++) {
+    reOut[k] = aRe[k] * wRe[k] - aIm[k] * wIm[k];
+    imOut[k] = aRe[k] * wIm[k] + aIm[k] * wRe[k];
+  }
+}
+
+/* ---- Hanning 窗 ---- */
+function hanning(n) {
+  const w = new Float64Array(n);
+  for (let i = 0; i < n; i++) w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n);
+  return w;
+}
+
+/* =========================================================================
+   1. 配置与坐标轴
+   ========================================================================= */
+function buildConfig(p) {
+  const lambda = C_LIGHT / p.fc;
+  const slope = p.bw / CHIRP_DURATION;
+  return {
+    ...p,
+    wavelength: lambda,
+    antennaSpacing: lambda / 2,
+    slope,
+    rangeResolution: C_LIGHT / (2 * p.bw),
+    maxRange: C_LIGHT * SAMPLE_RATE * CHIRP_DURATION / (4 * p.bw),
+    dopplerResolution: lambda / (2 * p.numChirps * CHIRP_DURATION)
+  };
+}
+
+function buildAxes(cfg) {
+  const Nh = cfg.numSamples >> 1;
+  const ranges = new Float64Array(Nh);
+  const dr = C_LIGHT * SAMPLE_RATE / (2 * cfg.slope * cfg.numSamples);
+  for (let i = 0; i < Nh; i++) ranges[i] = i * dr;
+
+  const M = cfg.numChirps;
+  const velocities = new Float64Array(M);
+  for (let k = 0; k < M; k++) {
+    const fd = (k - M / 2) / (M * CHIRP_DURATION);
+    velocities[k] = fd * cfg.wavelength / 2;
+  }
+
+  const A = cfg.numVirtualAntennas;
+  const angles = new Float64Array(A);
+  for (let k = 0; k < A; k++) {
+    let s = (k - A / 2) / A * (cfg.wavelength / cfg.antennaSpacing);
+    s = clamp(s, -1, 1);
+    angles[k] = Math.asin(s) * 180 / Math.PI;
+  }
+  return { ranges, velocities, angles };
+}
+
+/* =========================================================================
+   2. 回波仿真
+   ========================================================================= */
+function simulateCube(cfg, targets, rng, noiseStd) {
+  const A = cfg.numVirtualAntennas, M = cfg.numChirps, N = cfg.numSamples;
+  const size = A * M * N;
+  const cubeRe = new Float64Array(size);
+  const cubeIm = new Float64Array(size);
+
+  // 预计算快时间 / 慢时间相位表
+  const phFastRe = new Float64Array(N), phFastIm = new Float64Array(N);
+  const phSlowRe = new Float64Array(M), phSlowIm = new Float64Array(M);
+  const tFast = new Float64Array(N), tSlow = new Float64Array(M);
+  for (let n = 0; n < N; n++) tFast[n] = n / SAMPLE_RATE;
+  for (let m = 0; m < M; m++) tSlow[m] = m * CHIRP_DURATION;
+
+  for (const t of targets) {
+    const theta = t.angle * Math.PI / 180;
+    const delay = 2 * t.range / C_LIGHT;
+    const beatHz = cfg.slope * delay;
+    const dopplerHz = 2 * t.velocity / cfg.wavelength;
+    const arrPhase = 2 * Math.PI * cfg.antennaSpacing * Math.sin(theta) / cfg.wavelength;
+    const amp = t.rcs / Math.max(t.range, 1);
+
+    for (let n = 0; n < N; n++) {
+      const ph = 2 * Math.PI * beatHz * tFast[n];
+      phFastRe[n] = Math.cos(ph); phFastIm[n] = Math.sin(ph);
+    }
+    for (let m = 0; m < M; m++) {
+      const ph = 2 * Math.PI * dopplerHz * tSlow[m];
+      phSlowRe[m] = Math.cos(ph); phSlowIm[m] = Math.sin(ph);
+    }
+
+    for (let k = 0; k < A; k++) {
+      const pa = arrPhase * k;
+      const aRe = Math.cos(pa), aIm = Math.sin(pa);
+      const baseK = k * M * N;
+      for (let m = 0; m < M; m++) {
+        // a * s
+        const sRe = aRe * phSlowRe[m] - aIm * phSlowIm[m];
+        const sIm = aRe * phSlowIm[m] + aIm * phSlowRe[m];
+        const base = baseK + m * N;
+        for (let n = 0; n < N; n++) {
+          const eRe = sRe * phFastRe[n] - sIm * phFastIm[n];
+          const eIm = sRe * phFastIm[n] + sIm * phFastRe[n];
+          cubeRe[base + n] += amp * eRe;
+          cubeIm[base + n] += amp * eIm;
+        }
+      }
+    }
+  }
+
+  // 复高斯噪声
+  if (noiseStd > 0) {
+    const s = noiseStd / Math.SQRT2;
+    for (let i = 0; i < size; i++) {
+      cubeRe[i] += s * rng.normal();
+      cubeIm[i] += s * rng.normal();
+    }
+  }
+  return { re: cubeRe, im: cubeIm };
+}
+
+/* =========================================================================
+   3. 三维加窗 FFT + 功率立方体
+   ========================================================================= */
+function rangeDopplerAnglePower(cfg, cube) {
+  const A = cfg.numVirtualAntennas, M = cfg.numChirps, N = cfg.numSamples;
+  const Nh = N >> 1;
+  const wA = hanning(A), wM = hanning(M), wN = hanning(N);
+
+  // --- 距离 FFT（沿快时间）---
+  const rdRe = new Float64Array(A * M * Nh);
+  const rdIm = new Float64Array(A * M * Nh);
+  const bufRe = new Float64Array(N), bufIm = new Float64Array(N);
+  const outRe = new Float64Array(N), outIm = new Float64Array(N);
+
+  for (let k = 0; k < A; k++) {
+    for (let m = 0; m < M; m++) {
+      const base = (k * M + m) * N;
+      const wm = wA[k] * wM[m];
+      for (let n = 0; n < N; n++) {
+        bufRe[n] = cube.re[base + n] * wN[n] * wm;
+        bufIm[n] = cube.im[base + n] * wN[n] * wm;
+      }
+      fftAny(bufRe, bufIm, outRe, outIm);
+      const dst = (k * M + m) * Nh;
+      for (let r = 0; r < Nh; r++) {
+        rdRe[dst + r] = outRe[r];
+        rdIm[dst + r] = outIm[r];
+      }
+    }
+  }
+
+  // --- 多普勒 FFT（沿慢时间，含 fftshift）---
+  const dvRe = new Float64Array(A * M * Nh);
+  const dvIm = new Float64Array(A * M * Nh);
+  const inRe = new Float64Array(M), inIm = new Float64Array(M);
+  const ddRe = new Float64Array(M), ddIm = new Float64Array(M);
+  const shift = M >> 1;
+
+  for (let k = 0; k < A; k++) {
+    for (let r = 0; r < Nh; r++) {
+      for (let m = 0; m < M; m++) {
+        const src = (k * M + m) * Nh + r;
+        inRe[m] = rdRe[src]; inIm[m] = rdIm[src];
+      }
+      fftAny(inRe, inIm, ddRe, ddIm);
+      for (let m = 0; m < M; m++) {
+        const dst = (k * M + ((m + shift) % M)) * Nh + r;
+        dvRe[dst] = ddRe[m]; dvIm[dst] = ddIm[m];
+      }
+    }
+  }
+
+  // --- 角度 FFT（沿阵元，含 fftshift）---
+  const anRe = new Float64Array(A * M * Nh);
+  const anIm = new Float64Array(A * M * Nh);
+  const aInRe = new Float64Array(A), aInIm = new Float64Array(A);
+  const aOutRe = new Float64Array(A), aOutIm = new Float64Array(A);
+  const aShift = A >> 1;
+
+  for (let m = 0; m < M; m++) {
+    for (let r = 0; r < Nh; r++) {
+      for (let k = 0; k < A; k++) {
+        const src = (k * M + m) * Nh + r;
+        aInRe[k] = dvRe[src]; aInIm[k] = dvIm[src];
+      }
+      fftAny(aInRe, aInIm, aOutRe, aOutIm);
+      for (let k = 0; k < A; k++) {
+        const dst = (((k + aShift) % A) * M + m) * Nh + r;
+        anRe[dst] = aOutRe[k]; anIm[dst] = aOutIm[k];
+      }
+    }
+  }
+
+  // --- 功率 ---
+  const power = new Float64Array(A * M * Nh);
+  for (let i = 0; i < power.length; i++) {
+    power[i] = anRe[i] * anRe[i] + anIm[i] * anIm[i];
+  }
+  return { power, dims: { A, M, Nh } };
+}
+
+/* =========================================================================
+   4. CA-CFAR 与检测
+   ========================================================================= */
+function caCfar2d(rdPower, M, Nh, thresholdDb, minDb, guard = 1, training = 4, maxDet = 24) {
+  let peak = 0;
+  for (let i = 0; i < rdPower.length; i++) if (rdPower[i] > peak) peak = rdPower[i];
+  peak += 1e-12;
+
+  const db = new Float64Array(M * Nh);
+  for (let i = 0; i < db.length; i++) {
+    db[i] = 10 * Math.log10(rdPower[i] / peak + 1e-12);
+  }
+
+  const margin = guard + training;
+  const hits = [];
+  for (let r = margin; r < M - margin; r++) {
+    for (let c = margin; c < Nh - margin; c++) {
+      let sum = 0, cnt = 0;
+      for (let dr = -margin; dr <= margin; dr++) {
+        for (let dc = -margin; dc <= margin; dc++) {
+          const inGuard = (dr >= -guard && dr <= guard && dc >= -guard && dc <= guard);
+          if (inGuard) continue;
+          sum += db[(r + dr) * Nh + (c + dc)];
+          cnt++;
+        }
+      }
+      const noiseFloor = sum / cnt;
+      const val = db[r * Nh + c];
+      // 绝对门限：抑制噪声底极低时由数值泄漏引起的伪检测
+      if (val < minDb) continue;
+      if (val <= noiseFloor + thresholdDb) continue;
+
+      // 3×3 局部峰值判决
+      let isPeak = true;
+      for (let dr = -1; dr <= 1 && isPeak; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          if (db[(r + dr) * Nh + (c + dc)] > val) { isPeak = false; break; }
+        }
+      }
+      if (isPeak) hits.push({ dopplerBin: r, rangeBin: c, db: val });
+    }
+  }
+  hits.sort((a, b) => b.db - a.db);
+  return hits.slice(0, maxDet);
+}
+
+function detectTargets(powerRes, cfg, axes, thresholdDb, minDb = -35) {
+  const { A, M, Nh } = powerRes.dims;
+  const power = powerRes.power;
+
+  // 角度维取最大值 → 距离-多普勒平面
+  const rdPower = new Float64Array(M * Nh);
+  for (let m = 0; m < M; m++) {
+    for (let r = 0; r < Nh; r++) {
+      let mx = 0;
+      const base = m * Nh + r;
+      for (let k = 0; k < A; k++) {
+        const v = power[(k * M + m) * Nh + r];
+        if (v > mx) mx = v;
+      }
+      rdPower[base] = mx;
+    }
+  }
+
+  let peak = 0;
+  for (let i = 0; i < power.length; i++) if (power[i] > peak) peak = power[i];
+  peak += 1e-12;
+
+  const hits = caCfar2d(rdPower, M, Nh, thresholdDb, minDb);
+  const dets = [];
+  for (const h of hits) {
+    let bestK = 0, bestV = -1;
+    for (let k = 0; k < A; k++) {
+      const v = power[(k * M + h.dopplerBin) * Nh + h.rangeBin];
+      if (v > bestV) { bestV = v; bestK = k; }
+    }
+    const peakDb = 10 * Math.log10(bestV / peak + 1e-12);
+    dets.push({
+      range: axes.ranges[h.rangeBin],
+      velocity: axes.velocities[h.dopplerBin],
+      angle: axes.angles[bestK],
+      power: Math.max(h.db, peakDb),
+      rangeBin: h.rangeBin,
+      dopplerBin: h.dopplerBin,
+      angleBin: bestK
+    });
+  }
+  return { dets, rdPower };
+}
+
+/* =========================================================================
+   5. 点迹聚类
+   ========================================================================= */
+function clusterDetections(dets, rGate = 2.5, vGate = 1.5, aGate = 18) {
+  const sorted = [...dets].sort((a, b) => b.power - a.power);
+  const clusters = [];
+  for (const d of sorted) {
+    let placed = false;
+    for (const cl of clusters) {
+      const c = cl[0];
+      if (Math.abs(c.range - d.range) <= rGate &&
+          Math.abs(c.velocity - d.velocity) <= vGate &&
+          Math.abs(c.angle - d.angle) <= aGate) {
+        cl.push(d); placed = true; break;
+      }
+    }
+    if (!placed) clusters.push([d]);
+  }
+  return clusters.map(cl => cl.sort((a, b) => b.power - a.power)[0]);
+}
+
+/* =========================================================================
+   6. 卡尔曼跟踪（匀速模型）
+   ========================================================================= */
+function mat4Mul(a, b) {
+  const o = new Float64Array(16);
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 4; j++) {
+      let s = 0;
+      for (let k = 0; k < 4; k++) s += a[i * 4 + k] * b[k * 4 + j];
+      o[i * 4 + j] = s;
+    }
+  return o;
+}
+function mat4T(a) {
+  const o = new Float64Array(16);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) o[j * 4 + i] = a[i * 4 + j];
+  return o;
+}
+function mat4Vec(a, v) {
+  const o = new Float64Array(4);
+  for (let i = 0; i < 4; i++) {
+    let s = 0;
+    for (let k = 0; k < 4; k++) s += a[i * 4 + k] * v[k];
+    o[i] = s;
+  }
+  return o;
+}
+
+class KalmanTracker {
+  constructor(dt, gate, maxMissed) {
+    this.dt = dt; this.gate = gate; this.maxMissed = maxMissed;
+    this.nextId = 1;
+    this.tracks = new Map();
+    this.states = new Map();
+    this.covs = new Map();
+  }
+
+  predict(state, cov) {
+    const dt = this.dt;
+    const F = new Float64Array([1, 0, dt, 0, 0, 1, 0, dt, 0, 0, 1, 0, 0, 0, 0, 1]);
+    const Q = new Float64Array([0.08, 0, 0, 0, 0, 0.08, 0, 0, 0, 0, 0.8, 0, 0, 0, 0, 0.8]);
+    const ns = mat4Vec(F, state);
+    const FP = mat4Mul(F, cov);
+    const nP = mat4Mul(FP, mat4T(F));
+    for (let i = 0; i < 16; i++) nP[i] += Q[i];
+    return [ns, nP];
+  }
+
+  update(state, cov, z) {
+    // H = [I2 02]，观测仅取位置
+    const P00 = cov[0], P01 = cov[1], P10 = cov[4], P11 = cov[5];
+    const s00 = P00 + 1.8, s01 = P01, s10 = P10, s11 = P11 + 1.8;
+    const det = s00 * s11 - s01 * s10;
+    if (Math.abs(det) < 1e-12) return [state, cov];
+    const i00 = s11 / det, i01 = -s01 / det, i10 = -s10 / det, i11 = s00 / det;
+
+    // K = P Hᵀ S⁻¹  (4×2)
+    const K = new Float64Array(8);
+    for (let i = 0; i < 4; i++) {
+      const a = cov[i * 4], b = cov[i * 4 + 1];
+      K[i * 2] = a * i00 + b * i10;
+      K[i * 2 + 1] = a * i01 + b * i11;
+    }
+    const yx = z[0] - state[0], yy = z[1] - state[1];
+    const ns = Float64Array.from(state);
+    for (let i = 0; i < 4; i++) {
+      ns[i] += K[i * 2] * yx + K[i * 2 + 1] * yy;
+    }
+    // P = (I − KH) P
+    const KH = new Float64Array(16);
+    for (let i = 0; i < 4; i++) {
+      KH[i * 4] = K[i * 2];
+      KH[i * 4 + 1] = K[i * 2 + 1];
+    }
+    const IKH = new Float64Array(16);
+    for (let i = 0; i < 16; i++) IKH[i] = (i % 5 === 0 ? 1 : 0) - KH[i];
+    const nP = mat4Mul(IKH, cov);
+    return [ns, nP];
+  }
+
+  step(dets, frame) {
+    // 预测
+    for (const id of this.states.keys()) {
+      const [ns, nP] = this.predict(this.states.get(id), this.covs.get(id));
+      this.states.set(id, ns); this.covs.set(id, nP);
+    }
+    const unmatched = new Set(this.tracks.keys());
+    const assigned = new Set();
+
+    dets.forEach((d, idx) => {
+      const z = [d.range * Math.cos(d.angle * Math.PI / 180), d.range * Math.sin(d.angle * Math.PI / 180)];
+      let bestId = null, bestDist = null;
+      for (const id of unmatched) {
+        const st = this.states.get(id);
+        const dist = Math.hypot(st[0] - z[0], st[1] - z[1]);
+        if (dist <= this.gate && (bestDist === null || dist < bestDist)) {
+          bestId = id; bestDist = dist;
+        }
+      }
+      if (bestId === null) return;
+      const [ns, nP] = this.update(this.states.get(bestId), this.covs.get(bestId), z);
+      this.states.set(bestId, ns); this.covs.set(bestId, nP);
+      const tr = this.tracks.get(bestId);
+      tr.x = ns[0]; tr.y = ns[1]; tr.vx = ns[2]; tr.vy = ns[3];
+      tr.age += 1; tr.missed = 0;
+      tr.history.push([frame, tr.x, tr.y, tr.vx, tr.vy]);
+      unmatched.delete(bestId);
+      assigned.add(idx);
+    });
+
+    dets.forEach((d, idx) => {
+      if (assigned.has(idx)) return;
+      const x = d.range * Math.cos(d.angle * Math.PI / 180);
+      const y = d.range * Math.sin(d.angle * Math.PI / 180);
+      const id = this.nextId++;
+      this.tracks.set(id, { id, x, y, vx: 0, vy: 0, age: 1, missed: 0, history: [[frame, x, y, 0, 0]] });
+      this.states.set(id, Float64Array.from([x, y, 0, 0]));
+      this.covs.set(id, new Float64Array([3, 0, 0, 0, 0, 3, 0, 0, 0, 0, 10, 0, 0, 0, 0, 10]));
+    });
+
+    for (const id of Array.from(unmatched)) {
+      const tr = this.tracks.get(id);
+      const st = this.states.get(id);
+      tr.x = st[0]; tr.y = st[1]; tr.vx = st[2]; tr.vy = st[3];
+      tr.missed += 1;
+      if (tr.missed > this.maxMissed) {
+        this.tracks.delete(id); this.states.delete(id); this.covs.delete(id);
+      }
+    }
+    return Array.from(this.tracks.values());
+  }
+}
+
+/* =========================================================================
+   7. 管线总控
+   ========================================================================= */
+function runPipeline(params) {
+  const t0 = performance.now();
+  const cfg = buildConfig(params);
+  const axes = buildAxes(cfg);
+  const tracker = new KalmanTracker(params.dt, params.gate, 3);
+  const rng = makeRng(params.seed);
+
+  let targets = params.targets.map(t => ({ ...t }));
+  const frames = [];
+  let rdFrame0 = null;
+  let confirmed = [];
+
+  for (let f = 0; f < params.frames; f++) {
+    if (f > 0) {
+      targets = targets.map(t => ({ ...t, range: Math.max(1, t.range + t.velocity * params.dt) }));
+    }
+    const cube = simulateCube(cfg, targets, rng, params.noise);
+    const powerRes = rangeDopplerAnglePower(cfg, cube);
+    const { dets, rdPower } = detectTargets(powerRes, cfg, axes, params.thresholdDb, params.minDb);
+    const merged = clusterDetections(dets);
+    tracker.step(merged, f);
+
+    if (f === 0) rdFrame0 = rdPower;
+
+    frames.push({
+      frame: f,
+      t: f * params.dt,
+      detections: merged.map(d => ({
+        range: d.range, velocity: d.velocity, angle: d.angle, power: d.power,
+        x: d.range * Math.cos(d.angle * Math.PI / 180),
+        y: d.range * Math.sin(d.angle * Math.PI / 180)
+      }))
+    });
+  }
+
+  confirmed = Array.from(tracker.tracks.values()).filter(t => t.age >= params.confirmAge);
+
+  // 距离-多普勒（dB，归一化）
+  let rdMax = 0;
+  for (let i = 0; i < rdFrame0.length; i++) if (rdFrame0[i] > rdMax) rdMax = rdFrame0[i];
+  rdMax += 1e-12;
+  const rdDb = new Float64Array(rdFrame0.length);
+  for (let i = 0; i < rdFrame0.length; i++) rdDb[i] = 10 * Math.log10(rdFrame0[i] / rdMax + 1e-12);
+
+  const elapsed = performance.now() - t0;
+  return {
+    cfg, axes, frames, rdDb, rdMax, confirmed,
+    dims: { M: params.numChirps, Nh: params.numSamples >> 1 },
+    elapsed
+  };
+}
+
+/* =========================================================================
+   8. 渲染：状态 / 图表
+   ========================================================================= */
+const PALETTE = ['#1f6fa8', '#c9761c', '#2e7d54', '#b23a48', '#7150a0', '#2f8f8f', '#a8527f', '#6b7f2e'];
+const FONT = '11px "Cascadia Mono", Consolas, monospace';
+const STORE = { result: null, frame: 0, timer: null, params: null };
+
+function setupCanvas(cv, cssH) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.parentElement.clientWidth;
+  const h = cssH;
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(h * dpr);
+  cv.style.height = h + 'px';
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+
+const VIRIDIS = [
+  [0.00, [255, 255, 255]], [0.18, [255, 243, 185]], [0.36, [254, 216, 130]],
+  [0.52, [253, 176, 82]], [0.68, [247, 121, 58]], [0.82, [222, 45, 38]],
+  [0.92, [165, 15, 45]], [1.00, [110, 4, 34]]
+];
+function viridis(t) {
+  t = clamp(t, 0, 1);
+  for (let i = 1; i < VIRIDIS.length; i++) {
+    if (t <= VIRIDIS[i][0]) {
+      const [a, ca] = VIRIDIS[i - 1], [b, cb] = VIRIDIS[i];
+      const k = (t - a) / (b - a || 1);
+      return [Math.round(ca[0] + (cb[0] - ca[0]) * k),
+              Math.round(ca[1] + (cb[1] - ca[1]) * k),
+              Math.round(ca[2] + (cb[2] - ca[2]) * k)];
+    }
+  }
+  return VIRIDIS[VIRIDIS.length - 1][1];
+}
+
+function niceTicks(min, max, n) {
+  const span = max - min || 1;
+  const raw = span / n;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => span / s <= n * 1.45) || mag * 10;
+  const out = [];
+  for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) out.push(+v.toFixed(6));
+  return out;
+}
+
+let RD_GEOM = null;
+function drawRD() {
+  const res = STORE.result;
+  if (!res) return;
+  const { M, Nh } = res.dims;
+  const cv = $('#rd');
+  const boxW = cv.parentElement.clientWidth;
+  const H = clamp(boxW * 0.42, 250, 330);
+  const { ctx, w, h } = setupCanvas(cv, H);
+  const padL = 52, padR = 86, padT = 20, padB = 38;
+  const pw = w - padL - padR, ph = h - padT - padB;
+
+  ctx.clearRect(0, 0, w, h);
+
+  // 离屏渲染像素矩阵
+  const off = document.createElement('canvas');
+  off.width = Nh; off.height = M;
+  const octx = off.getContext('2d');
+  const img = octx.createImageData(Nh, M);
+  const VMIN = -40;
+  for (let m = 0; m < M; m++) {
+    for (let r = 0; r < Nh; r++) {
+      const v = res.rdDb[m * Nh + r];
+      const [cr, cg, cb] = viridis((v - VMIN) / (0 - VMIN));
+      const k = (m * Nh + r) * 4;
+      img.data[k] = cr; img.data[k + 1] = cg; img.data[k + 2] = cb; img.data[k + 3] = 255;
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  // 纵向翻转：速度轴低值在下
+  ctx.save();
+  ctx.translate(padL, padT + ph);
+  ctx.scale(1, -1);
+  ctx.drawImage(off, 0, 0, pw, ph);
+  ctx.restore();
+
+  // 边框与刻度
+  ctx.strokeStyle = '#dbe1ea'; ctx.lineWidth = 1;
+  ctx.strokeRect(padL, padT, pw, ph);
+  ctx.font = FONT; ctx.fillStyle = '#7c8b9e';
+
+  const ranges = res.axes.ranges, vels = res.axes.velocities;
+  const rMin = ranges[0], rMax = ranges[Nh - 1], vMin = vels[0], vMax = vels[M - 1];
+
+  niceTicks(rMin, rMax, 6).forEach(v => {
+    const px = padL + (v - rMin) / (rMax - rMin) * pw;
+    ctx.beginPath(); ctx.moveTo(px, padT + ph); ctx.lineTo(px, padT + ph + 4);
+    ctx.strokeStyle = '#b9c4d2'; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.fillStyle = '#7c8b9e';
+    ctx.fillText(v.toFixed(0), px, padT + ph + 16);
+  });
+  ctx.textAlign = 'center'; ctx.fillStyle = '#4a5a6e';
+  ctx.fillText('距离 / Range (m)', padL + pw / 2, h - 5);
+
+  niceTicks(vMin, vMax, 5).forEach(v => {
+    const py = padT + ph - (v - vMin) / (vMax - vMin) * ph;
+    ctx.beginPath(); ctx.moveTo(padL - 4, py); ctx.lineTo(padL, py);
+    ctx.strokeStyle = '#b9c4d2'; ctx.stroke();
+    ctx.textAlign = 'right'; ctx.fillStyle = '#7c8b9e';
+    ctx.fillText(v.toFixed(0), padL - 8, py + 4);
+  });
+  ctx.save();
+  ctx.translate(13, padT + ph / 2); ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = 'center'; ctx.fillStyle = '#4a5a6e';
+  ctx.fillText('速度 / Velocity (m/s)', 0, 0);
+  ctx.restore();
+
+  // 色标
+  const cbX = w - 64, cbW = 10;
+  const grad = ctx.createLinearGradient(0, padT + ph, 0, padT);
+  for (let i = 0; i <= 10; i++) {
+    const [r, g, b] = viridis(i / 10);
+    grad.addColorStop(i / 10, `rgb(${r},${g},${b})`);
+  }
+  ctx.fillStyle = grad; ctx.fillRect(cbX, padT, cbW, ph);
+  ctx.strokeStyle = '#dbe1ea'; ctx.lineWidth = 1; ctx.strokeRect(cbX, padT, cbW, ph);
+  ctx.fillStyle = '#7c8b9e'; ctx.textAlign = 'left';
+  [-40, -30, -20, -10, 0].forEach(v => {
+    const py = padT + ph - (v + 40) / 40 * ph;
+    ctx.fillText(String(v), cbX + cbW + 6, py + 4);
+  });
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#4a5a6e';
+  ctx.fillText('dB', cbX + cbW / 2, padT - 6);
+
+  // 第 0 帧检测标记（与热力图同帧）
+  const dets = res.frames[0].detections;
+  ctx.strokeStyle = '#12233e'; ctx.lineWidth = 1.2;
+  dets.forEach(d => {
+    const px = padL + (d.range - rMin) / (rMax - rMin) * pw;
+    const py = padT + ph - (d.velocity - vMin) / (vMax - vMin) * ph;
+    ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2); ctx.stroke();
+  });
+
+  RD_GEOM = { padL, padT, pw, ph, rMin, rMax, vMin, vMax, Nh, M, VMIN };
+}
+
+/* ---- RD 悬停 ---- */
+$('#rd').addEventListener('mousemove', e => {
+  const tip = $('#rdTip');
+  if (!RD_GEOM || !STORE.result) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  const { padL, padT, pw, ph, Nh, M, VMIN } = RD_GEOM;
+  if (x < padL || x > padL + pw || y < padT || y > padT + ph) { tip.style.opacity = 0; return; }
+  const r = clamp(Math.floor((x - padL) / pw * Nh), 0, Nh - 1);
+  const m = clamp(M - 1 - Math.floor((y - padT) / ph * M), 0, M - 1);
+  const db = STORE.result.rdDb[m * Nh + r];
+  tip.innerHTML = `距离 <b>${STORE.result.axes.ranges[r].toFixed(1)}</b> m · 速度 <b>${STORE.result.axes.velocities[m].toFixed(2)}</b> m/s<br>功率 <b>${db <= VMIN ? '&lt;' + VMIN : db.toFixed(1)}</b> dB`;
+  tip.style.left = Math.min(x + 14, rect.width - 165) + 'px';
+  tip.style.top = Math.max(4, y - 44) + 'px';
+  tip.style.opacity = 1;
+});
+$('#rd').addEventListener('mouseleave', () => { $('#rdTip').style.opacity = 0; });
+
+/* ---- 航迹图 ---- */
+let XY_GEOM = null;
+function trackBounds() {
+  const res = STORE.result;
+  const xs = [], ys = [];
+  res.confirmed.forEach(t => t.history.forEach(h => { xs.push(h[1]); ys.push(h[2]); }));
+  if (!xs.length) return { xmin: 0, xmax: 60, ymin: -15, ymax: 15 };
+  const pad = 4;
+  const xmin = Math.min(...xs) - pad, xmax = Math.max(...xs) + pad;
+  const sy = Math.max(...ys.map(Math.abs)) + pad + 1;
+  return { xmin, xmax, ymin: -sy, ymax: sy };
+}
+
+function drawXY(frame) {
+  const res = STORE.result;
+  if (!res) return;
+  const cv = $('#xy');
+  const { ctx, w, h } = setupCanvas(cv, 330);
+  const padL = 50, padR = 14, padT = 12, padB = 34;
+  const pw = w - padL - padR, ph = h - padT - padB;
+  const B = trackBounds();
+  const sx = v => padL + (v - B.xmin) / (B.xmax - B.xmin) * pw;
+  const sy = v => padT + ph - (v - B.ymin) / (B.ymax - B.ymin) * ph;
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = FONT;
+
+  // 网格
+  ctx.strokeStyle = '#eef1f6'; ctx.lineWidth = 1;
+  niceTicks(B.xmin, B.xmax, 6).forEach(v => {
+    const px = sx(v);
+    ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+  });
+  niceTicks(B.ymin, B.ymax, 5).forEach(v => {
+    const py = sy(v);
+    ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+  });
+
+  // 刻度文字
+  ctx.fillStyle = '#7c8b9e';
+  niceTicks(B.xmin, B.xmax, 6).forEach(v => {
+    ctx.textAlign = 'center';
+    ctx.fillText(v.toFixed(0), sx(v), padT + ph + 15);
+  });
+  niceTicks(B.ymin, B.ymax, 5).forEach(v => {
+    ctx.textAlign = 'right';
+    ctx.fillText(v.toFixed(0), padL - 7, sy(v) + 4);
+  });
+  ctx.fillStyle = '#4a5a6e';
+  ctx.textAlign = 'center';
+  ctx.fillText('x 前向 / Forward (m)', padL + pw / 2, h - 5);
+  ctx.save(); ctx.translate(12, padT + ph / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillText('y 横向 / Lateral (m)', 0, 0); ctx.restore();
+
+  // 轴线
+  ctx.strokeStyle = '#cfd8e4'; ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(padL, sy(0)); ctx.lineTo(padL + pw, sy(0)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 当前帧检测（空心方块）
+  const dets = res.frames[frame].detections;
+  ctx.strokeStyle = '#9aa8ba'; ctx.lineWidth = 1;
+  dets.forEach(d => {
+    if (d.x < B.xmin || d.x > B.xmax || d.y < B.ymin || d.y > B.ymax) return;
+    ctx.strokeRect(sx(d.x) - 3, sy(d.y) - 3, 6, 6);
+  });
+
+  // 航迹
+  res.confirmed.forEach((t, i) => {
+    const color = PALETTE[i % PALETTE.length];
+    const pts = t.history.filter(pt => pt[0] <= frame);
+    if (!pts.length) return;
+    ctx.strokeStyle = color + '99';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    pts.forEach((pt, j) => j ? ctx.lineTo(sx(pt[1]), sy(pt[2])) : ctx.moveTo(sx(pt[1]), sy(pt[2])));
+    ctx.stroke();
+
+    const last = pts[pts.length - 1];
+    const px = sx(last[1]), py = sy(last[2]);
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
+
+    // 速度矢量
+    ctx.strokeStyle = color; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(px, py);
+    ctx.lineTo(sx(last[1] + last[3]), sy(last[2] + last[4]));
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.textAlign = 'left';
+    ctx.fillText('T' + t.id, px + 7, py - 6);
+  });
+
+  ctx.strokeStyle = '#dbe1ea'; ctx.lineWidth = 1;
+  ctx.strokeRect(padL, padT, pw, ph);
+  XY_GEOM = { sx, sy };
+}
+
+$('#xy').addEventListener('mousemove', e => {
+  const tip = $('#xyTip');
+  const res = STORE.result;
+  if (!XY_GEOM || !res) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  let best = null, bestD = 196;
+  res.confirmed.forEach(t => {
+    const pts = t.history.filter(pt => pt[0] <= STORE.frame);
+    if (!pts.length) return;
+    const last = pts[pts.length - 1];
+    const px = XY_GEOM.sx(last[1]), py = XY_GEOM.sy(last[2]);
+    const d = (px - x) ** 2 + (py - y) ** 2;
+    if (d < bestD) { bestD = d; best = { px, py, t: last }; }
+  });
+  if (!best) { tip.style.opacity = 0; return; }
+  tip.innerHTML = `航迹 <b>T${best.t && best.t.length ? '' : ''}</b>`;
+  tip.innerHTML = `位置 <b>(${best.t[1].toFixed(1)}, ${best.t[2].toFixed(1)})</b> m<br>速度 <b>(${best.t[3].toFixed(2)}, ${best.t[4].toFixed(2)})</b> m/s`;
+  tip.style.left = Math.min(best.px + 14, rect.width - 175) + 'px';
+  tip.style.top = Math.max(4, best.py - 46) + 'px';
+  tip.style.opacity = 1;
+});
+$('#xy').addEventListener('mouseleave', () => { $('#xyTip').style.opacity = 0; });
+
+/* =========================================================================
+   9. 视图刷新
+   ========================================================================= */
+function renderAll() {
+  const res = STORE.result;
+  if (!res) return;
+  const lastFrame = res.frames.length - 1;
+
+  // KPI
+  const totalDet = res.frames.reduce((s, f) => s + f.detections.length, 0);
+  const avgPow = (() => {
+    const arr = res.frames.flatMap(f => f.detections.map(d => d.power));
+    return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+  })();
+  $('#kpis').innerHTML = [
+    ['检测点总数', totalDet, '个'],
+    ['确认航迹', res.confirmed.length, '条'],
+    ['平均检测功率', avgPow.toFixed(1), 'dB'],
+    ['计算耗时', Math.round(res.elapsed), 'ms'],
+    ['距离分辨率', res.cfg.rangeResolution.toFixed(2), 'm'],
+    ['最大可视距离', res.cfg.maxRange.toFixed(1), 'm']
+  ].map(([k, v, u]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}<small>${u}</small></div></div>`).join('');
+
+  // 派生指标
+  $('#derived').innerHTML = [
+    ['波长 λ', (res.cfg.wavelength * 1000).toFixed(3) + ' mm'],
+    ['调频斜率', (res.cfg.slope / 1e12).toFixed(2) + ' MHz/μs'],
+    ['距离分辨率', res.cfg.rangeResolution.toFixed(3) + ' m'],
+    ['速度分辨率', res.cfg.dopplerResolution.toFixed(3) + ' m/s'],
+    ['最大可视距离', res.cfg.maxRange.toFixed(2) + ' m'],
+    ['距离单元数', res.dims.Nh],
+    ['多普勒单元数', res.dims.M]
+  ].map(([k, v]) => `<tr><td style="color:#7c8b9e">${k}</td><td style="text-align:right;color:#1a2432">${v}</td></tr>`).join('');
+
+  // 流程
+  const steps = ['回波仿真', '加窗 FFT', 'CFAR 检测', '角度估计', '点迹聚类', '卡尔曼跟踪'];
+  $('#pipeline').innerHTML = steps.map((s, i) =>
+    `<div class="step done"><span class="num">${i + 1}</span>${s}</div>` +
+    (i < steps.length - 1 ? '<span class="step-arrow">›</span>' : '')
+  ).join('');
+  $('#pipelineTime').textContent = `全链路耗时 ${res.elapsed.toFixed(0)} ms`;
+
+  // 播放器范围
+  $('#slider').max = lastFrame;
+  $('#frameMax').textContent = lastFrame;
+
+  // 表头状态
+  $('#headFrames').textContent = `${res.frames.length} 帧`;
+  $('#headTracks').textContent = res.confirmed.length;
+  $('#footStatus').textContent =
+    `工况：${$('#p_preset').selectedOptions[0].text} / ${res.frames.length} 帧 / dt ${STORE.params.dt} s / seed ${STORE.params.seed} / 目标 ${STORE.params.targets.length} 个`;
+
+  // 明细表
+  const rows = [];
+  res.frames.forEach(f => f.detections.forEach(d => rows.push({ f, d })));
+  $('#tblDet').innerHTML = rows.map(({ f, d }) => `
+    <tr data-frame="${f.frame}">
+      <td>${f.frame}</td><td>${f.t.toFixed(2)}</td><td>${d.range.toFixed(2)}</td>
+      <td>${d.velocity.toFixed(2)}</td><td>${d.angle.toFixed(1)}</td>
+      <td>${d.power.toFixed(1)}</td><td>${d.x.toFixed(2)}</td><td>${d.y.toFixed(2)}</td>
+    </tr>`).join('');
+
+  // 航迹表
+  $('#tblTrack').innerHTML = res.confirmed.map((t, i) => `
+    <tr>
+      <td><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${PALETTE[i % PALETTE.length]};margin-right:6px"></span>T${t.id}</td>
+      <td>${t.x.toFixed(2)}</td><td>${t.y.toFixed(2)}</td>
+      <td>${t.vx.toFixed(2)}</td><td>${t.vy.toFixed(2)}</td>
+      <td>${t.history.length}</td><td>${t.missed}</td>
+    </tr>`).join('');
+
+  // 图例
+  $('#legend').innerHTML = res.confirmed.map((t, i) =>
+    `<span><i style="background:${PALETTE[i % PALETTE.length]}"></i>T${t.id} · ${t.history.length} 帧</span>`
+  ).join('') || '<span style="color:#7c8b9e">无确认航迹</span>';
+
+  // 图
+  drawRD();
+  showFrame(Math.min(STORE.frame, lastFrame));
+}
+
+function showFrame(f) {
+  const res = STORE.result;
+  if (!res) return;
+  STORE.frame = clamp(f, 0, res.frames.length - 1);
+  const cur = res.frames[STORE.frame];
+  $('#slider').value = STORE.frame;
+  $('#frameNo').textContent = STORE.frame;
+  $('#frameT').textContent = cur.t.toFixed(2);
+
+  $('#dets').innerHTML = cur.detections.length
+    ? cur.detections.map((d, i) => `
+      <div class="det-row">
+        <span class="no">D${i + 1}</span>
+        <span class="cells">R <b>${d.range.toFixed(1)}</b> · v <b>${d.velocity.toFixed(2)}</b> · θ <b>${d.angle.toFixed(1)}</b></span>
+        <span class="pw">${d.power.toFixed(1)} dB</span>
+      </div>`).join('')
+    : '<div class="empty">当前帧无检测</div>';
+
+  $$('#tblDet tr').forEach(tr => tr.classList.toggle('cur', +tr.dataset.frame === STORE.frame));
+  drawXY(STORE.frame);
+  drawRD();
+}
+
+/* =========================================================================
+   10. 参数读取与场景
+   ========================================================================= */
+const PRESETS = {
+  crossing: [
+    { name: 'car-a', range: 28, velocity: 2.0, angle: -18, rcs: 18 },
+    { name: 'bike-b', range: 36, velocity: -1.2, angle: 9, rcs: 12 },
+    { name: 'ped-c', range: 18, velocity: 0.6, angle: 24, rcs: 8 },
+    { name: 'wall-d', range: 55, velocity: 0.0, angle: -4, rcs: 25 }
+  ],
+  highway: [
+    { name: 'car-lead', range: 42, velocity: 6.5, angle: 0, rcs: 22 },
+    { name: 'car-right', range: 33, velocity: 5.2, angle: 12, rcs: 18 },
+    { name: 'truck', range: 62, velocity: 4.8, angle: -6, rcs: 30 }
+  ],
+  pedestrian: [
+    { name: 'ped-1', range: 14, velocity: 1.3, angle: -22, rcs: 7 },
+    { name: 'ped-2', range: 22, velocity: -1.1, angle: 16, rcs: 8 },
+    { name: 'pole', range: 30, velocity: 0, angle: 3, rcs: 14 }
+  ]
+};
+
+function renderTargets(targets) {
+  $('#tgBody').innerHTML = targets.map((t, i) => `
+    <tr>
+      <td><input class="name" data-i="${i}" data-k="name" value="${t.name}"></td>
+      <td><input type="number" data-i="${i}" data-k="range" value="${t.range}" step="1"></td>
+      <td><input type="number" data-i="${i}" data-k="velocity" value="${t.velocity}" step="0.1"></td>
+      <td><input type="number" data-i="${i}" data-k="angle" value="${t.angle}" step="1"></td>
+      <td><input type="number" data-i="${i}" data-k="rcs" value="${t.rcs}" step="1"></td>
+    </tr>`).join('');
+}
+
+function readTargets() {
+  const rows = $$('#tgBody tr');
+  return rows.map(tr => {
+    const inp = k => tr.querySelector(`input[data-k="${k}"]`).value;
+    return {
+      name: inp('name') || 'target',
+      range: clamp(parseFloat(inp('range')) || 10, 1, 200),
+      velocity: parseFloat(inp('velocity')) || 0,
+      angle: clamp(parseFloat(inp('angle')) || 0, -60, 60),
+      rcs: Math.max(1, parseFloat(inp('rcs')) || 10)
+    };
+  });
+}
+
+function readParams() {
+  return {
+    fc: clamp(parseFloat($('#p_fc').value) || 77, 10, 120) * 1e9,
+    bw: clamp(parseFloat($('#p_bw').value) || 300, 50, 2000) * 1e6,
+    numChirps: Math.max(8, Math.round(parseFloat($('#p_chirps').value) || 48)),
+    numSamples: Math.max(16, Math.round(parseFloat($('#p_samples').value) || 256)),
+    numVirtualAntennas: Math.max(2, Math.round(parseFloat($('#p_ant').value) || 8)),
+    frames: clamp(Math.round(parseFloat($('#p_frames').value) || 20), 2, 60),
+    dt: clamp(parseFloat($('#p_dt').value) || 0.12, 0.02, 1),
+    noise: clamp(parseFloat($('#p_noise').value) || 0, 0, 0.2),
+    seed: Math.round(parseFloat($('#p_seed').value) || 0),
+    thresholdDb: clamp(parseFloat($('#p_thr').value) || 8, 2, 24),
+    minDb: clamp(parseFloat($('#p_mindb').value) || -35, -80, 0),
+    gate: clamp(parseFloat($('#p_gate').value) || 6, 1, 20),
+    confirmAge: clamp(Math.round(parseFloat($('#p_age').value) || 3), 2, 10),
+    targets: readTargets()
+  };
+}
+
+/* =========================================================================
+   11. 执行
+   ========================================================================= */
+function setStatus(text, busy) {
+  $('#statusText').textContent = text;
+  $('#statusPill').classList.toggle('busy', !!busy);
+}
+
+function execute() {
+  const params = readParams();
+  if (!params.targets.length) {
+    alert('请至少保留一个目标');
+    return;
+  }
+  STORE.params = params;
+  $('#runBtn').disabled = true;
+  setStatus('计算中', true);
+  $('#mask').classList.add('on');
+  $('#maskText').textContent = '正在仿真计算…';
+  $('#maskBar').style.width = '15%';
+
+  setTimeout(() => {
+    try {
+      const res = runPipeline(params);
+      STORE.result = res;
+      STORE.frame = 0;
+      $('#maskBar').style.width = '100%';
+      renderAll();
+      setStatus('已完成', false);
+      $('#maskText').textContent = '完成';
+    } catch (err) {
+      console.error(err);
+      setStatus('计算失败', false);
+      alert('仿真计算失败：' + err.message);
+    } finally {
+      setTimeout(() => $('#mask').classList.remove('on'), 180);
+      $('#runBtn').disabled = false;
+      $('#maskBar').style.width = '0%';
+    }
+  }, 60);
+}
+
+/* ---- 播放控制 ---- */
+$('#play').onclick = () => {
+  if (STORE.timer) {
+    clearInterval(STORE.timer); STORE.timer = null;
+    $('#play').textContent = '▶';
+  } else {
+    $('#play').textContent = '❚❚';
+    STORE.timer = setInterval(() => {
+      const n = (STORE.frame + 1) % STORE.result.frames.length;
+      showFrame(n);
+    }, 420);
+  }
+};
+$('#prev').onclick = () => showFrame(STORE.frame - 1);
+$('#next').onclick = () => showFrame(STORE.frame + 1);
+$('#slider').oninput = e => {
+  if (STORE.timer) $('#play').click();
+  showFrame(+e.target.value);
+};
+
+/* ---- 场景与目标编辑 ---- */
+$('#p_preset').onchange = e => {
+  const v = e.target.value;
+  if (v !== 'custom') renderTargets(PRESETS[v].map(t => ({ ...t })));
+};
+$('#tgBody').addEventListener('input', () => { $('#p_preset').value = 'custom'; });
+$('#tgAdd').onclick = () => {
+  const t = readTargets();
+  t.push({ name: 'target-' + (t.length + 1), range: 25, velocity: 0, angle: 0, rcs: 10 });
+  renderTargets(t);
+  $('#p_preset').value = 'custom';
+};
+$('#tgDel').onclick = () => {
+  const t = readTargets();
+  if (t.length <= 1) return;
+  t.pop();
+  renderTargets(t);
+  $('#p_preset').value = 'custom';
+};
+
+/* ---- 运行 / 重置 ---- */
+$('#runBtn').onclick = execute;
+$('#resetBtn').onclick = () => {
+  $('#p_fc').value = 77; $('#p_bw').value = 300; $('#p_chirps').value = 48;
+  $('#p_samples').value = 256; $('#p_ant').value = 8;
+  $('#p_frames').value = 20; $('#p_dt').value = 0.12; $('#p_noise').value = 0.012; $('#p_seed').value = 11;
+  $('#p_thr').value = 8; $('#p_mindb').value = -35; $('#p_gate').value = 6; $('#p_age').value = 3;
+  $('#p_preset').value = 'crossing';
+  renderTargets(PRESETS.crossing.map(t => ({ ...t })));
+  execute();
+};
+
+/* ---- 导出 ---- */
+function download(filename, text, mime) {
+  const blob = new Blob(['\ufeff' + text], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+$('#expCsv').onclick = () => {
+  const res = STORE.result;
+  if (!res) return;
+  const head = 'frame,time_s,range_m,velocity_mps,angle_deg,power_db,x_m,y_m';
+  const lines = [head];
+  res.frames.forEach(f => f.detections.forEach(d => {
+    lines.push([f.frame, f.t.toFixed(3), d.range.toFixed(3), d.velocity.toFixed(3),
+      d.angle.toFixed(3), d.power.toFixed(2), d.x.toFixed(3), d.y.toFixed(3)].join(','));
+  }));
+  download('detections.csv', lines.join('\n'), 'text/csv;charset=utf-8');
+};
+
+$('#expJson').onclick = () => {
+  const res = STORE.result;
+  if (!res) return;
+  const payload = {
+    radar: {
+      carrier_frequency_hz: STORE.params.fc,
+      sweep_bandwidth_hz: STORE.params.bw,
+      num_chirps: STORE.params.numChirps,
+      num_samples: STORE.params.numSamples,
+      num_virtual_antennas: STORE.params.numVirtualAntennas,
+      range_resolution_m: +res.cfg.rangeResolution.toFixed(4),
+      doppler_resolution_mps: +res.cfg.dopplerResolution.toFixed(4),
+      max_visible_range_m: +res.cfg.maxRange.toFixed(3)
+    },
+    run: { frames: STORE.params.frames, dt_s: STORE.params.dt, seed: STORE.params.seed, threshold_db: STORE.params.thresholdDb },
+    tracks: res.confirmed.map(t => ({
+      track_id: t.id, x_m: +t.x.toFixed(3), y_m: +t.y.toFixed(3),
+      vx_mps: +t.vx.toFixed(3), vy_mps: +t.vy.toFixed(3),
+      age: t.age, missed_frames: t.missed,
+      history: t.history.map(h => [+h[0], +h[1].toFixed(3), +h[2].toFixed(3), +h[3].toFixed(3), +h[4].toFixed(3)])
+    })),
+    frames: res.frames
+  };
+  download('radar-result.json', JSON.stringify(payload, null, 2), 'application/json');
+};
+
+/* ---- 标签页 ---- */
+$$('.nav button').forEach(btn => {
+  btn.onclick = () => {
+    $$('.nav button').forEach(b => b.classList.toggle('on', b === btn));
+    ['run', 'data', 'doc'].forEach(t => $('#tab-' + t).classList.toggle('hide', t !== btn.dataset.tab));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (btn.dataset.tab === 'run') { drawRD(); drawXY(STORE.frame); }
+  };
+});
+
+/* ---- 窗口尺寸变化 ---- */
+let rzTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(rzTimer);
+  rzTimer = setTimeout(() => { if (STORE.result) { drawRD(); drawXY(STORE.frame); } }, 160);
+});
+
+/* =========================================================================
+   12. 启动
+   ========================================================================= */
+renderTargets(PRESETS.crossing.map(t => ({ ...t })));
+execute();
+</script>
+</body>
+</html>
